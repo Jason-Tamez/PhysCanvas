@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { generateVectors } from './vectors/generator';
+import { generateIncline } from './incline_fbd/generator';
+import { generatePulley } from './pulley_system/generator';
+import { generateTorque } from './torque_rotation/generator';
+import { generateEquilibrium } from './equilibrium_beam/generator';
+import { generateMomentum } from './momentum_collision/generator';
+import { generateUnits } from './units_dim/generator';
+import { generateKinematics } from './kinematics/generator';
+import { generateEnergy } from './work_energy/generator';
+import { generateOrbit } from './gravitation_orbit/generator';
+import { generateFluids } from './fluids/generator';
+import { generateOscillation } from './oscillations/generator';
+import { generateWaves } from './waves/generator';
+import { generateSound } from './sound/generator';
+import { solveVectors } from './vectors/solver';
+import { solveIncline } from './incline_fbd/solver';
+import { solvePulley } from './pulley_system/solver';
+import { solveTorque } from './torque_rotation/solver';
+import { solveEquilibrium } from './equilibrium_beam/solver';
+import { solveMomentum } from './momentum_collision/solver';
+import { solveUnits } from './units_dim/solver';
+import { solveKinematics } from './kinematics/solver';
+import { solveEnergy } from './work_energy/solver';
+import { solveOrbit } from './gravitation_orbit/solver';
+import { solveFluids } from './fluids/solver';
+import { solveOscillation } from './oscillations/solver';
+import { solveWaves } from './waves/solver';
+import { solveSound } from './sound/solver';
+
+describe('offline generators', () => {
+  it('produces solvable clean-number problems for all 14 modules', () => {
+    expect(solveVectors(generateVectors(7)).ok).toBe(true);
+    expect(solveIncline(generateIncline(7)).ok).toBe(true);
+    expect(solvePulley(generatePulley(7)).ok).toBe(true);
+    expect(solveTorque(generateTorque(7)).ok).toBe(true);
+    expect(solveEquilibrium(generateEquilibrium(7)).ok).toBe(true);
+    expect(solveMomentum(generateMomentum(7)).ok).toBe(true);
+    expect(solveUnits(generateUnits(7)).ok).toBe(true);
+    expect(solveKinematics(generateKinematics(7)).ok).toBe(true);
+    expect(solveEnergy(generateEnergy(7)).ok).toBe(true);
+    expect(solveOrbit(generateOrbit(7)).ok).toBe(true);
+    expect(solveFluids(generateFluids(7)).ok).toBe(true);
+    expect(solveOscillation(generateOscillation(7)).ok).toBe(true);
+    expect(solveWaves(generateWaves(7)).ok).toBe(true);
+    expect(solveSound(generateSound(7)).ok).toBe(true);
+  });
+});
