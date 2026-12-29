@@ -53,3 +53,11 @@ eas build --platform ios
 
 ## Architecture
 Pure TypeScript lives in `src/core` and each module's `schema.ts` / `solver.ts`. Diagrams live in `Diagram.tsx`. Optional photo parsing uses a user-supplied Vision endpoint; the solver still computes every number.
+
+## Third-party content
+
+PhysCanvas is built on open-source packages installed with `npm install`, including [Expo](https://expo.dev), React Native, and [three.js](https://threejs.org) (used for the 3D viewers). Each package keeps its own license; see `package.json` and `package-lock.json`.
+
+## License
+
+Released under the [MIT License](LICENSE).
