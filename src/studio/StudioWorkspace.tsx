@@ -76,6 +76,11 @@ import { solveSound } from '../modules/sound/solver';
 import { SoundDiagram } from '../modules/sound/Diagram';
 import { gradePractice } from './practice';
 import { File, Paths } from 'expo-file-system';
+import { ExplainPanel } from '../components/ExplainPanel';
+import { MODULES } from '../modules/registry';
+import { generateIncline } from '../modules/incline_fbd/generator';
+import { generateVectors } from '../modules/vectors/generator';
+import { generatePulley } from '../modules/pulley_system/generator';
 import type { SolverResult } from '../core/types';
 import type { ModuleId } from '../modules/registry';
 
@@ -114,7 +119,11 @@ function Field({
 }
 
 export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
-  const { theme, practiceMode, savePreset } = useAppState();
+  const { theme, practiceMode, savePreset, settings, recordPractice } = useAppState();
+  const [explain, setExplain] = useState(false);
+  const [beat, setBeat] = useState<string | null>(null);
+  const [reveal, setReveal] = useState(0);
+  const history = useRef<string[]>([]);
   const { width } = useWindowDimensions();
   const wide = width >= 800;
   const diagramRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -178,6 +187,14 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         error: 'Module not in this phase',
         geometry: {},
         unique: false,
+        thinking: {
+          problemClues: ['This module is not loaded.'],
+          whyThisLaw: '',
+          whyThisAxis: '',
+          commonMistakes: [],
+          checkMethod: '',
+          thoughtChain: [],
+        },
       };
     } catch (e) {
       return {
@@ -191,6 +208,14 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         error: e instanceof Error ? e.message : 'Solve failed',
         geometry: {},
         unique: false,
+        thinking: {
+          problemClues: [e instanceof Error ? e.message : 'Solve failed'],
+          whyThisLaw: '',
+          whyThisAxis: '',
+          commonMistakes: [],
+          checkMethod: '',
+          thoughtChain: [],
+        },
       };
     }
   }, [moduleId, vParams, iParams, pParams, tParams, eParams, mParams, uParams, kParams, wParams, oParams, fParams, oscParams, waveParams, sndParams]);
@@ -202,6 +227,7 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       {moduleId === 'vectors' ? (
         <VectorsDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} showComponents={showComponents} hideSolution={hideSolution} />
       ) : null}
+      {beat ? <Text style={{ color: theme.accent2, padding: 6 }}>{`Walkthrough highlight: ${beat}`}</Text> : null}
       {moduleId === 'incline_fbd' ? (
         <InclineDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} isolate={isolate} rotateAxes={rotateAxes} hideSolution={hideSolution} t={t} />
       ) : null}
@@ -247,6 +273,32 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
   const controls = (
     <ScrollView style={styles.controls} contentContainerStyle={{ paddingBottom: 40 }}>
       <Text style={[styles.h, { color: theme.ink }]}>Studio controls</Text>
+      <View style={styles.row}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Undo last edit" onPress={() => { history.current.pop(); }}>
+          <Text style={{ color: theme.accent }}>Undo</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Reset module inputs" onPress={() => { setVParams(VECTOR_DEFAULTS); setIParams(INCLINE_DEFAULTS); setPParams(PULLEY_DEFAULTS); }}>
+          <Text style={{ color: theme.accent }}>Reset</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Generate random problem"
+          onPress={() => {
+            const seed = Date.now() % 100000;
+            if (moduleId === 'vectors') setVParams(generateVectors(seed));
+            if (moduleId === 'incline_fbd') setIParams(generateIncline(seed));
+            if (moduleId === 'pulley_system') setPParams(generatePulley(seed));
+          }}
+        >
+          <Text style={{ color: theme.accent }}>Generate Random Problem</Text>
+        </Pressable>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Explain How to Solve This" onPress={() => setExplain(true)}>
+        <Text style={{ color: theme.accent2, fontWeight: '800', marginBottom: 8 }}>Explain How to Solve This</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Reveal next solution step" onPress={() => setReveal((n) => Math.min(4, n + 1))}>
+        <Text style={{ color: theme.ink }}>{`Reveal step ${reveal}/4`}</Text>
+      </Pressable>
       {moduleId === 'vectors' ? (
         <>
           <Field label="Vector count (1-6)" value={String(vParams.count)} onChange={(s) => setVParams({ ...vParams, count: Number(s) || 1 })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => { setSci(true); setFocused('count'); }} />
@@ -695,6 +747,7 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
               const g = gradePractice({ predicted: Number(pred), actual, forceGuesses: [], expectedForces: [] });
               setGradeNote(g.notes.join(' '));
               await Haptics.notificationAsync(g.passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
+              await recordPractice(moduleId, g.passed);
             }}
           >
             <Text style={{ color: theme.accent, fontWeight: '700' }}>Check my answer</Text>
@@ -708,7 +761,7 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
           {result.values.map((v) => (
             <Text key={v.key} style={{ color: theme.ink }}>{`${v.label}: ${v.formatted}`}</Text>
           ))}
-          {result.steps.map((s, i) => (
+          {result.steps.filter((_, i) => reveal === 0 || i < reveal).map((s, i) => (
             <View key={i} style={{ marginTop: 6 }}>
               <Text style={{ color: theme.accent2 }}>{s.title}</Text>
               <MathText expression={s.expression} color={theme.ink} />
@@ -784,6 +837,16 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         <View style={{ flex: wide ? 1.1 : undefined }}>{diagram}</View>
         <View style={{ flex: 1 }}>{controls}</View>
         <SciNotationBar visible={sci} onInsert={insertSci} ink={theme.ink} panel={theme.panel} />
+        <ExplainPanel
+          visible={explain}
+          moduleTitle={MODULES.find((m) => m.id === moduleId)?.title ?? moduleId}
+          problem={MODULES.find((m) => m.id === moduleId)?.blurb ?? ''}
+          result={result}
+          styleName={settings.teachingStyle}
+          theme={theme}
+          onClose={() => setExplain(false)}
+          onBeat={setBeat}
+        />
       </View>
     </ErrorBoundary>
   );

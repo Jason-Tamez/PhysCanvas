@@ -19,9 +19,11 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Topics', tabBarLabel: ({ color }) => <TabLabel label="Topics" color={String(color)} />, tabBarAccessibilityLabel: 'Topics' }} />
+      <Tabs.Screen name="scan" options={{ title: 'Scan', tabBarLabel: ({ color }) => <TabLabel label="Scan" color={String(color)} />, tabBarAccessibilityLabel: 'Scan' }} />
       <Tabs.Screen name="studio" options={{ title: 'Studio', tabBarLabel: ({ color }) => <TabLabel label="Studio" color={String(color)} />, tabBarAccessibilityLabel: 'Studio' }} />
       <Tabs.Screen name="practice" options={{ title: 'Practice', tabBarLabel: ({ color }) => <TabLabel label="Practice" color={String(color)} />, tabBarAccessibilityLabel: 'Practice' }} />
       <Tabs.Screen name="saved" options={{ title: 'Saved', tabBarLabel: ({ color }) => <TabLabel label="Saved" color={String(color)} />, tabBarAccessibilityLabel: 'Saved' }} />
+      <Tabs.Screen name="reference" options={{ title: 'Reference', tabBarLabel: ({ color }) => <TabLabel label="Ref" color={String(color)} />, tabBarAccessibilityLabel: 'Reference' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarLabel: ({ color }) => <TabLabel label="Settings" color={String(color)} />, tabBarAccessibilityLabel: 'Settings' }} />
     </Tabs>
   );

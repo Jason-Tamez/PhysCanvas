@@ -1,6 +1,6 @@
 import { formatSigFigs } from './units';
-import type { CheckItem, DerivationStep, SolvedValue, SolverResult, RegimeStatus } from './types';
-import { emptyResult } from './types';
+import type { CheckItem, DerivationStep, SolvedValue, SolverResult, RegimeStatus, ThinkingProcess } from './types';
+import { defaultThinking, emptyResult } from './types';
 
 export function val(key: string, label: string, value: number, unit: string, sig = 3): SolvedValue {
   return { key, label, value, unit, formatted: `${formatSigFigs(value, sig)}${unit ? ` ${unit}` : ''}` };
@@ -39,6 +39,7 @@ export function okResult(partial: {
   crossChecks?: CheckItem[];
   geometry?: SolverResult['geometry'];
   unique?: boolean;
+  thinking?: Partial<ThinkingProcess>;
 }): SolverResult {
   return {
     ok: true,
@@ -50,6 +51,7 @@ export function okResult(partial: {
     crossChecks: partial.crossChecks ?? [],
     geometry: partial.geometry ?? {},
     unique: partial.unique ?? true,
+    thinking: defaultThinking(partial.thinking),
   };
 }
 

@@ -13,6 +13,7 @@ export interface EnergyParams {
   g: number;
   Fconst: number;
   dx: number;
+  dt: number;
   targetUnknown: EnergyUnknown;
 }
 
@@ -29,6 +30,7 @@ export const ENERGY_DEFAULTS: EnergyParams = {
   g: 9.8,
   Fconst: 12,
   dx: 0.5,
+  dt: 2,
   targetUnknown: 'v',
 };
 

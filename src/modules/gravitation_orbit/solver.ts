@@ -26,6 +26,25 @@ export function solveOrbit(p: OrbitParams): SolverResult {
   const vesc = Math.sqrt((2 * p.G * M) / p.r);
   const Rsurf = p.body === 'custom' ? p.r : BODY_RADIUS[p.body];
   const bound = p.r > Rsurf * 0.5;
+  if (p.mode === 'interior') {
+    const gIn = (p.G * M * p.r) / (Rsurf * Rsurf * Rsurf);
+    return okResult({
+      status: 'BOUND',
+      values: [val('g', 'g inside', gIn, 'm/s²'), val('F', 'F', p.m * gIn, 'N')],
+      steps: [step('symbolic', 'Uniform sphere interior', 'g(r) = G M r / R³ for r < R')],
+      geometry: { mode: 'interior', r: p.r, g: gIn },
+    });
+  }
+  if (p.mode === 'threebody') {
+    const F2 = (p.G * M * p.m) / (p.r * p.r);
+    const F3 = (p.G * p.m3 * p.m) / (p.r3 * p.r3);
+    return okResult({
+      status: 'OK',
+      values: [val('F', 'F from body 1', F2, 'N'), val('F3', 'F from body 3', F3, 'N'), val('Fnet', 'collinear net', F2 - F3, 'N')],
+      steps: [step('symbolic', 'Collinear three-body', 'F_net = F12 − F32 along the line')],
+      geometry: { mode: 'threebody', F2, F3 },
+    });
+  }
 
   if (p.targetUnknown === 'r') {
     // reverse from circular speed
@@ -82,6 +101,8 @@ function finish(
       val('vesc', 'v_esc', vesc, 'm/s'),
       val('r', 'r', r, 'm'),
       val('M', 'M', M, 'kg'),
+      val('K', 'orbital K', 0.5 * p.m * v * v, 'J'),
+      val('E', 'orbital E = K+U', 0.5 * p.m * v * v + U, 'J'),
     ],
     steps: [
       step('symbolic', 'Newton gravity', 'F = G M m / r²,   g(r) = G M / r²'),

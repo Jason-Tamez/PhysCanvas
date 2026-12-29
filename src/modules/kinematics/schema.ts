@@ -1,4 +1,4 @@
-export type KinMode = 'track1d' | 'projectile' | 'circular' | 'relative';
+export type KinMode = 'track1d' | 'freefall' | 'catchup' | 'polynomial' | 'projectile' | 'circular' | 'relative';
 export type KinUnknown = 'x' | 'v' | 'a' | 't' | 'range' | 'hmax' | 'v_ac' | 'heading';
 
 export interface KinParams {
@@ -17,6 +17,13 @@ export interface KinParams {
   vPlane: number;
   vWind: number;
   windFromDeg: number;
+  v2: number;
+  a2: number;
+  x2: number;
+  poly: [number, number, number, number];
+  wallX: number;
+  wallH: number;
+  at: number;
   targetUnknown: KinUnknown;
 }
 
@@ -36,6 +43,13 @@ export const KIN_DEFAULTS: KinParams = {
   vPlane: 70,
   vWind: 12,
   windFromDeg: 90,
+  v2: 4,
+  a2: 0,
+  x2: 40,
+  poly: [0, 3, 0.5, 0],
+  wallX: 20,
+  wallH: 2,
+  at: 1.2,
   targetUnknown: 'range',
 };
 

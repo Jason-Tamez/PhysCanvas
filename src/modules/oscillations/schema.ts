@@ -1,4 +1,4 @@
-export type OscMode = 'spring_h' | 'spring_v' | 'simple' | 'physical' | 'damped';
+export type OscMode = 'spring_h' | 'spring_v' | 'simple' | 'physical' | 'torsional' | 'damped' | 'driven';
 export type OscUnknown = 'omega' | 'f' | 'T' | 'E' | 'x' | 'k' | 'm';
 
 export interface OscParams {
@@ -13,6 +13,9 @@ export interface OscParams {
   d: number;
   b: number;
   t: number;
+  kappa: number;
+  driveF: number;
+  driveOmega: number;
   targetUnknown: OscUnknown;
 }
 
@@ -28,6 +31,9 @@ export const OSC_DEFAULTS: OscParams = {
   d: 0.22,
   b: 0.15,
   t: 0.4,
+  kappa: 0.8,
+  driveF: 1.2,
+  driveOmega: 7,
   targetUnknown: 'T',
 };
 
