@@ -62,6 +62,18 @@ import { FLUID_DEFAULTS, FLUID_TARGETS, type FluidParams } from '../modules/flui
 import { FLUID_PRESETS } from '../modules/fluids/presets';
 import { solveFluids } from '../modules/fluids/solver';
 import { FluidsDiagram } from '../modules/fluids/Diagram';
+import { OSC_DEFAULTS, OSC_TARGETS, type OscParams } from '../modules/oscillations/schema';
+import { OSC_PRESETS } from '../modules/oscillations/presets';
+import { solveOscillation } from '../modules/oscillations/solver';
+import { OscillationDiagram } from '../modules/oscillations/Diagram';
+import { WAVE_DEFAULTS, WAVE_TARGETS, type WaveParams } from '../modules/waves/schema';
+import { WAVE_PRESETS } from '../modules/waves/presets';
+import { solveWaves } from '../modules/waves/solver';
+import { WavesDiagram } from '../modules/waves/Diagram';
+import { SOUND_DEFAULTS, SOUND_TARGETS, type SoundParams } from '../modules/sound/schema';
+import { SOUND_PRESETS } from '../modules/sound/presets';
+import { solveSound } from '../modules/sound/solver';
+import { SoundDiagram } from '../modules/sound/Diagram';
 import { gradePractice } from './practice';
 import { File, Paths } from 'expo-file-system';
 import type { SolverResult } from '../core/types';
@@ -129,6 +141,9 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
   const [wParams, setWParams] = useState<EnergyParams>(ENERGY_DEFAULTS);
   const [oParams, setOParams] = useState<OrbitParams>(ORBIT_DEFAULTS);
   const [fParams, setFParams] = useState<FluidParams>(FLUID_DEFAULTS);
+  const [oscParams, setOscParams] = useState<OscParams>(OSC_DEFAULTS);
+  const [waveParams, setWaveParams] = useState<WaveParams>(WAVE_DEFAULTS);
+  const [sndParams, setSndParams] = useState<SoundParams>(SOUND_DEFAULTS);
 
   useEffect(() => {
     if (!playing) return;
@@ -149,6 +164,9 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       if (moduleId === 'work_energy') return solveEnergy(wParams);
       if (moduleId === 'gravitation_orbit') return solveOrbit(oParams);
       if (moduleId === 'fluids') return solveFluids(fParams);
+      if (moduleId === 'oscillations') return solveOscillation(oscParams);
+      if (moduleId === 'waves') return solveWaves(waveParams);
+      if (moduleId === 'sound') return solveSound(sndParams);
       return {
         ok: false,
         status: 'NOSOLUTION',
@@ -175,7 +193,7 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         unique: false,
       };
     }
-  }, [moduleId, vParams, iParams, pParams, tParams, eParams, mParams, uParams, kParams, wParams, oParams, fParams]);
+  }, [moduleId, vParams, iParams, pParams, tParams, eParams, mParams, uParams, kParams, wParams, oParams, fParams, oscParams, waveParams, sndParams]);
 
   const hideSolution = practiceMode;
 
@@ -206,6 +224,9 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       {moduleId === 'work_energy' ? <EnergyDiagram result={result} theme={theme} showGrid={showGrid} hideSolution={hideSolution} /> : null}
       {moduleId === 'gravitation_orbit' ? <OrbitDiagram result={result} theme={theme} showGrid={showGrid} hideSolution={hideSolution} t={t} /> : null}
       {moduleId === 'fluids' ? <FluidsDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} hideSolution={hideSolution} t={t} /> : null}
+      {moduleId === 'oscillations' ? <OscillationDiagram result={result} theme={theme} showGrid={showGrid} hideSolution={hideSolution} t={t} /> : null}
+      {moduleId === 'waves' ? <WavesDiagram result={result} theme={theme} showGrid={showGrid} hideSolution={hideSolution} t={t} /> : null}
+      {moduleId === 'sound' ? <SoundDiagram result={result} theme={theme} showGrid={showGrid} hideSolution={hideSolution} t={t} /> : null}
     </View>
   );
 
@@ -568,6 +589,81 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         </>
       ) : null}
 
+      {moduleId === 'oscillations' ? (
+        <>
+          {(['spring_h', 'spring_v', 'simple', 'physical', 'damped'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setOscParams({ ...oscParams, mode: m })} accessibilityLabel={`Oscillation mode ${m}`}>
+              <Text style={{ color: oscParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="m (kg)" value={String(oscParams.m)} onChange={(s) => setOscParams({ ...oscParams, m: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="k (N/m)" value={String(oscParams.k)} onChange={(s) => setOscParams({ ...oscParams, k: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="L (m)" value={String(oscParams.L)} onChange={(s) => setOscParams({ ...oscParams, L: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="b damping" value={String(oscParams.b)} onChange={(s) => setOscParams({ ...oscParams, b: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          {OSC_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setOscParams({ ...oscParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: oscParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {OSC_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setOscParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      {moduleId === 'waves' ? (
+        <>
+          {(['traveling', 'standing', 'superposition', 'beats'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setWaveParams({ ...waveParams, mode: m })} accessibilityLabel={`Wave mode ${m}`}>
+              <Text style={{ color: waveParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="tension T (N)" value={String(waveParams.T)} onChange={(s) => setWaveParams({ ...waveParams, T: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="μ (kg/m)" value={String(waveParams.mu)} onChange={(s) => setWaveParams({ ...waveParams, mu: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="f (Hz)" value={String(waveParams.f)} onChange={(s) => setWaveParams({ ...waveParams, f: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="harmonic n" value={String(waveParams.n)} onChange={(s) => setWaveParams({ ...waveParams, n: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          {WAVE_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setWaveParams({ ...waveParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: waveParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {WAVE_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setWaveParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      {moduleId === 'sound' ? (
+        <>
+          {(['pipe', 'decibel', 'doppler', 'shock'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setSndParams({ ...sndParams, mode: m })} accessibilityLabel={`Sound mode ${m}`}>
+              <Text style={{ color: sndParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="pipe L (m)" value={String(sndParams.L)} onChange={(s) => setSndParams({ ...sndParams, L: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="source f (Hz)" value={String(sndParams.fSource)} onChange={(s) => setSndParams({ ...sndParams, fSource: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="source speed" value={String(sndParams.vSource)} onChange={(s) => setSndParams({ ...sndParams, vSource: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="intensity I" value={String(sndParams.I)} onChange={(s) => setSndParams({ ...sndParams, I: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          {SOUND_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setSndParams({ ...sndParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: sndParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {SOUND_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setSndParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
       <View style={styles.row}>
         <Text style={{ color: theme.ink }}>Grid</Text>
         <Switch value={showGrid} onValueChange={setShowGrid} accessibilityLabel="Toggle grid" />
@@ -670,7 +766,10 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
             moduleId === 'units_dim' ? uParams :
             moduleId === 'kinematics' ? kParams :
             moduleId === 'work_energy' ? wParams :
-            moduleId === 'gravitation_orbit' ? oParams : fParams;
+            moduleId === 'gravitation_orbit' ? oParams :
+            moduleId === 'fluids' ? fParams :
+            moduleId === 'oscillations' ? oscParams :
+            moduleId === 'waves' ? waveParams : sndParams;
           savePreset({ moduleId, title: `${moduleId} snapshot`, json: JSON.stringify(params) }).catch(() => undefined);
         }}
       >
