@@ -1,0 +1,396 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
+import { MathText } from '../components/MathText';
+import { SciNotationBar } from '../components/SciNotationBar';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { Viewer3D } from '../components/Viewer3D';
+import { useAppState } from '../state/AppState';
+import { INCLINE_DEFAULTS, INCLINE_TARGETS, type InclineParams } from '../modules/incline_fbd/schema';
+import { INCLINE_PRESETS } from '../modules/incline_fbd/presets';
+import { solveIncline } from '../modules/incline_fbd/solver';
+import { InclineDiagram } from '../modules/incline_fbd/Diagram';
+import { PULLEY_DEFAULTS, PULLEY_TARGETS, type PulleyParams } from '../modules/pulley_system/schema';
+import { PULLEY_PRESETS } from '../modules/pulley_system/presets';
+import { solvePulley } from '../modules/pulley_system/solver';
+import { PulleyDiagram } from '../modules/pulley_system/Diagram';
+import { VECTOR_DEFAULTS, VECTOR_TARGETS, type VectorsParams } from '../modules/vectors/schema';
+import { VECTORS_PRESETS } from '../modules/vectors/presets';
+import { solveVectors } from '../modules/vectors/solver';
+import { VectorsDiagram } from '../modules/vectors/Diagram';
+import { gradePractice } from './practice';
+import type { SolverResult } from '../core/types';
+import type { ModuleId } from '../modules/registry';
+
+type AnyParams = VectorsParams | InclineParams | PulleyParams;
+
+function Field({
+  label,
+  value,
+  onChange,
+  ink,
+  panel,
+  border,
+  onFocus,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  ink: string;
+  panel: string;
+  border: string;
+  onFocus: () => void;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={{ color: ink, marginBottom: 4 }}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        onFocus={onFocus}
+        keyboardType="decimal-pad"
+        accessibilityLabel={label}
+        style={[styles.input, { color: ink, backgroundColor: panel, borderColor: border }]}
+      />
+    </View>
+  );
+}
+
+export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
+  const { theme, practiceMode, savePreset } = useAppState();
+  const { width } = useWindowDimensions();
+  const wide = width >= 800;
+  const diagramRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [sci, setSci] = useState(false);
+  const [focused, setFocused] = useState<string | null>(null);
+  const [showGrid, setShowGrid] = useState(true);
+  const [showLabels, setShowLabels] = useState(true);
+  const [showComponents, setShowComponents] = useState(true);
+  const [rotateAxes, setRotateAxes] = useState(false);
+  const [isolate, setIsolate] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [t, setT] = useState(0);
+  const [pred, setPred] = useState('');
+  const [gradeNote, setGradeNote] = useState('');
+
+  const [vParams, setVParams] = useState<VectorsParams>(VECTOR_DEFAULTS);
+  const [iParams, setIParams] = useState<InclineParams>(INCLINE_DEFAULTS);
+  const [pParams, setPParams] = useState<PulleyParams>(PULLEY_DEFAULTS);
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => setT((x) => x + 0.05), 50);
+    return () => clearInterval(id);
+  }, [playing]);
+
+  const result: SolverResult = useMemo(() => {
+    try {
+      if (moduleId === 'vectors') return solveVectors(vParams);
+      if (moduleId === 'incline_fbd') return solveIncline(iParams);
+      if (moduleId === 'pulley_system') return solvePulley(pParams);
+      return {
+        ok: false,
+        status: 'NOSOLUTION',
+        values: [],
+        steps: [],
+        warnings: ['This module is not loaded in the current build phase.'],
+        sanity: [],
+        crossChecks: [],
+        error: 'Module not in this phase',
+        geometry: {},
+        unique: false,
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        status: 'NOSOLUTION',
+        values: [],
+        steps: [],
+        warnings: [e instanceof Error ? e.message : 'Solve failed'],
+        sanity: [],
+        crossChecks: [],
+        error: e instanceof Error ? e.message : 'Solve failed',
+        geometry: {},
+        unique: false,
+      };
+    }
+  }, [moduleId, vParams, iParams, pParams]);
+
+  const hideSolution = practiceMode;
+
+  const diagram = (
+    <View ref={diagramRef} collapsable={false} style={[styles.diagram, { backgroundColor: theme.panel, borderColor: theme.border }]}>
+      {moduleId === 'vectors' ? (
+        <VectorsDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} showComponents={showComponents} hideSolution={hideSolution} />
+      ) : null}
+      {moduleId === 'incline_fbd' ? (
+        <InclineDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} isolate={isolate} rotateAxes={rotateAxes} hideSolution={hideSolution} t={t} />
+      ) : null}
+      {moduleId === 'pulley_system' ? (
+        <PulleyDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} isolate={isolate} hideSolution={hideSolution} t={t} />
+      ) : null}
+    </View>
+  );
+
+  const insertSci = (token: string) => {
+    if (!focused) return;
+    const apply = (cur: string) => {
+      if (token === '⌫') return cur.slice(0, -1);
+      if (token === '±') return cur.startsWith('-') ? cur.slice(1) : `-${cur}`;
+      if (token === '×10ⁿ') return `${cur || '1'}e`;
+      return cur + token;
+    };
+    if (moduleId === 'incline_fbd' && focused in iParams) {
+      const cur = String((iParams as unknown as Record<string, unknown>)[focused] ?? '');
+      setIParams({ ...iParams, [focused]: Number(apply(cur)) || apply(cur) } as InclineParams);
+    }
+  };
+
+  const controls = (
+    <ScrollView style={styles.controls} contentContainerStyle={{ paddingBottom: 40 }}>
+      <Text style={[styles.h, { color: theme.ink }]}>Studio controls</Text>
+      {moduleId === 'vectors' ? (
+        <>
+          <Field label="Vector count (1-6)" value={String(vParams.count)} onChange={(s) => setVParams({ ...vParams, count: Number(s) || 1 })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => { setSci(true); setFocused('count'); }} />
+          {vParams.vectors.slice(0, vParams.count).map((vec, idx) => (
+            <View key={vec.label} style={{ gap: 6, marginBottom: 8 }}>
+              <Text style={{ color: theme.accent }}>{`Vector ${vec.label} (${vec.mode})`}</Text>
+              <Field label={`${vec.label} magnitude`} value={String(vec.mag)} onChange={(s) => {
+                const vectors = vParams.vectors.map((v, i) => (i === idx ? { ...v, mag: Number(s) || 0 } : v));
+                setVParams({ ...vParams, vectors });
+              }} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+              <Field label={`${vec.label} angle deg`} value={String(vec.angleDeg)} onChange={(s) => {
+                const vectors = vParams.vectors.map((v, i) => (i === idx ? { ...v, angleDeg: Number(s) || 0 } : v));
+                setVParams({ ...vParams, vectors });
+              }} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+              <Field label={`${vec.label} x`} value={String(vec.x)} onChange={(s) => {
+                const vectors = vParams.vectors.map((v, i) => (i === idx ? { ...v, x: Number(s) || 0, mode: 'cartesian' as const } : v));
+                setVParams({ ...vParams, vectors });
+              }} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+              <Field label={`${vec.label} y`} value={String(vec.y)} onChange={(s) => {
+                const vectors = vParams.vectors.map((v, i) => (i === idx ? { ...v, y: Number(s) || 0, mode: 'cartesian' as const } : v));
+                setVParams({ ...vParams, vectors });
+              }} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+              <Field label={`${vec.label} z`} value={String(vec.z)} onChange={(s) => {
+                const vectors = vParams.vectors.map((v, i) => (i === idx ? { ...v, z: Number(s) || 0, mode: 'cartesian' as const } : v));
+                setVParams({ ...vParams, vectors });
+              }} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+            </View>
+          ))}
+          <Text style={{ color: theme.muted }}>Target unknown</Text>
+          {VECTOR_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setVParams({ ...vParams, targetUnknown: tg.id })} accessibilityLabel={tg.label} accessibilityRole="button">
+              <Text style={{ color: vParams.targetUnknown === tg.id ? theme.accent : theme.ink, paddingVertical: 4 }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {VECTORS_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setVParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+          <Viewer3D
+            vectors={((result.geometry.xs as number[]) || []).map((x, i) => ({
+              x,
+              y: ((result.geometry.ys as number[]) || [])[i] ?? 0,
+              z: ((result.geometry.zs as number[]) || [])[i] ?? 0,
+              color: i % 2 ? '#e8c468' : '#7ed6ba',
+            }))}
+            parallelogram
+            cross={{ x: Number(result.geometry.cx) || 0, y: Number(result.geometry.cy) || 0, z: Number(result.geometry.cz) || 0 }}
+          />
+        </>
+      ) : null}
+
+      {moduleId === 'incline_fbd' ? (
+        <>
+          {(['flat', 'elevator', 'banked', 'stacked', 'incline', 'drag'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setIParams({ ...iParams, mode: m })} accessibilityLabel={`Mode ${m}`}>
+              <Text style={{ color: iParams.mode === m ? theme.accent : theme.ink, paddingVertical: 3 }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="mass m (kg)" value={String(iParams.m)} onChange={(s) => setIParams({ ...iParams, m: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => { setSci(true); setFocused('m'); }} />
+          <Field label="angle θ" value={String(iParams.theta)} onChange={(s) => setIParams({ ...iParams, theta: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => { setSci(true); setFocused('theta'); }} />
+          {(['deg', 'rad', 'grade'] as const).map((u) => (
+            <Pressable key={u} onPress={() => setIParams({ ...iParams, angleUnit: u })} accessibilityLabel={`Angle unit ${u}`}>
+              <Text style={{ color: iParams.angleUnit === u ? theme.accent : theme.muted }}>{u}</Text>
+            </Pressable>
+          ))}
+          <Field label="μ_s" value={String(iParams.mu_s)} onChange={(s) => setIParams({ ...iParams, mu_s: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="μ_k" value={String(iParams.mu_k)} onChange={(s) => setIParams({ ...iParams, mu_k: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="F applied (N)" value={String(iParams.F_applied)} onChange={(s) => setIParams({ ...iParams, F_applied: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Pressable
+            accessibilityLabel="Add Force"
+            onPress={() =>
+              setIParams({
+                ...iParams,
+                customForces: [...iParams.customForces, { id: `${Date.now()}`, label: 'F*', magnitude: 5, angleDeg: 0, relativeTo: 'surface' }],
+              })
+            }
+          >
+            <Text style={{ color: theme.accent, fontWeight: '700' }}>+ Add Force</Text>
+          </Pressable>
+          {INCLINE_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setIParams({ ...iParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: iParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {INCLINE_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setIParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      {moduleId === 'pulley_system' ? (
+        <>
+          {(['atwood', 'table', 'incline', 'double', 'ima'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setPParams({ ...pParams, mode: m })} accessibilityLabel={`Pulley mode ${m}`}>
+              <Text style={{ color: pParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="m1 (kg)" value={String(pParams.m1)} onChange={(s) => setPParams({ ...pParams, m1: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="m2 (kg)" value={String(pParams.m2)} onChange={(s) => setPParams({ ...pParams, m2: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="μ_k" value={String(pParams.mu_k)} onChange={(s) => setPParams({ ...pParams, mu_k: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="θ1" value={String(pParams.theta1)} onChange={(s) => setPParams({ ...pParams, theta1: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="strands 1-4" value={String(pParams.strands)} onChange={(s) => setPParams({ ...pParams, strands: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Pressable
+            accessibilityLabel="Add Force"
+            onPress={() =>
+              setPParams({
+                ...pParams,
+                customForces: [...pParams.customForces, { id: `${Date.now()}`, label: 'F*', magnitude: 4, angleDeg: 0, relativeTo: 'horizontal' }],
+              })
+            }
+          >
+            <Text style={{ color: theme.accent, fontWeight: '700' }}>+ Add Force</Text>
+          </Pressable>
+          {PULLEY_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setPParams({ ...pParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: pParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {PULLEY_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setPParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      <View style={styles.row}>
+        <Text style={{ color: theme.ink }}>Grid</Text>
+        <Switch value={showGrid} onValueChange={setShowGrid} accessibilityLabel="Toggle grid" />
+        <Text style={{ color: theme.ink }}>Labels</Text>
+        <Switch value={showLabels} onValueChange={setShowLabels} accessibilityLabel="Toggle numeric labels" />
+      </View>
+      <View style={styles.row}>
+        <Text style={{ color: theme.ink }}>Components</Text>
+        <Switch value={showComponents} onValueChange={setShowComponents} accessibilityLabel="Toggle components" />
+        <Text style={{ color: theme.ink }}>Rotate axes</Text>
+        <Switch value={rotateAxes} onValueChange={setRotateAxes} accessibilityLabel="Toggle rotate axes" />
+      </View>
+      <View style={styles.row}>
+        <Text style={{ color: theme.ink }}>Isolate FBD</Text>
+        <Switch value={isolate} onValueChange={setIsolate} accessibilityLabel="Toggle isolate FBD" />
+        <Pressable onPress={() => setPlaying((p) => !p)} accessibilityLabel="Play or pause timeline">
+          <Text style={{ color: theme.accent }}>{playing ? 'Pause' : 'Play'}</Text>
+        </Pressable>
+      </View>
+      <Field label="Scrub time t (s)" value={t.toFixed(2)} onChange={(s) => setT(Number(s) || 0)} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+
+      {practiceMode ? (
+        <View style={{ gap: 8 }}>
+          <Field label="Predicted answer" value={pred} onChange={setPred} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Pressable
+            accessibilityLabel="Grade practice answer"
+            onPress={async () => {
+              const actual = result.values[0]?.value ?? 0;
+              const g = gradePractice({ predicted: Number(pred), actual, forceGuesses: [], expectedForces: [] });
+              setGradeNote(g.notes.join(' '));
+              await Haptics.notificationAsync(g.passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
+            }}
+          >
+            <Text style={{ color: theme.accent, fontWeight: '700' }}>Check my answer</Text>
+          </Pressable>
+          {gradeNote ? <Text style={{ color: theme.ink }}>{gradeNote}</Text> : null}
+        </View>
+      ) : (
+        <View style={{ gap: 6 }}>
+          <Text style={[styles.h, { color: theme.ink }]}>{`Status: ${result.status}`}</Text>
+          {result.error ? <Text style={{ color: theme.danger }}>{result.error}</Text> : null}
+          {result.values.map((v) => (
+            <Text key={v.key} style={{ color: theme.ink }}>{`${v.label}: ${v.formatted}`}</Text>
+          ))}
+          {result.steps.map((s, i) => (
+            <View key={i} style={{ marginTop: 6 }}>
+              <Text style={{ color: theme.accent2 }}>{s.title}</Text>
+              <MathText expression={s.expression} color={theme.ink} />
+            </View>
+          ))}
+          {result.warnings.map((w) => (
+            <Text key={w} style={{ color: theme.danger }}>{w}</Text>
+          ))}
+        </View>
+      )}
+
+      <Pressable
+        accessibilityLabel="Export PNG diagram"
+        onPress={async () => {
+          try {
+            const uri = await captureRef(diagramRef, { format: 'png', quality: 1 });
+            if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri);
+          } catch {
+            /* sharing may be unavailable on web */
+          }
+        }}
+      >
+        <Text style={{ color: theme.accent, marginTop: 12 }}>Export PNG</Text>
+      </Pressable>
+      <Pressable
+        accessibilityLabel="Save preset"
+        onPress={() => {
+          const params = moduleId === 'vectors' ? vParams : moduleId === 'incline_fbd' ? iParams : pParams;
+          savePreset({ moduleId, title: `${moduleId} snapshot`, json: JSON.stringify(params) }).catch(() => undefined);
+        }}
+      >
+        <Text style={{ color: theme.accent }}>Save preset</Text>
+      </Pressable>
+    </ScrollView>
+  );
+
+  return (
+    <ErrorBoundary>
+      <View style={[styles.root, { backgroundColor: theme.bg, flexDirection: wide ? 'row' : 'column' }]}>
+        <View style={{ flex: wide ? 1.1 : undefined }}>{diagram}</View>
+        <View style={{ flex: 1 }}>{controls}</View>
+        <SciNotationBar visible={sci} onInsert={insertSci} ink={theme.ink} panel={theme.panel} />
+      </View>
+    </ErrorBoundary>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  diagram: { margin: 8, borderWidth: 1, borderRadius: 12, overflow: 'hidden', minHeight: 280 },
+  controls: { flex: 1, paddingHorizontal: 12 },
+  h: { fontSize: 18, fontWeight: '700', marginVertical: 8 },
+  field: { marginBottom: 8 },
+  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 6, flexWrap: 'wrap' },
+  preset: { borderWidth: 1, borderRadius: 10, padding: 8, marginVertical: 6 },
+});
