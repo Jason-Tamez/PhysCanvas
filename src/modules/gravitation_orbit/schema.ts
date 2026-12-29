@@ -1,5 +1,5 @@
 export type BodyName = 'Earth' | 'Moon' | 'Sun' | 'Mars' | 'Jupiter' | 'custom';
-export type OrbitMode = 'twobody' | 'circular' | 'elliptical';
+export type OrbitMode = 'twobody' | 'threebody' | 'circular' | 'elliptical' | 'interior';
 export type OrbitUnknown = 'F' | 'v' | 'T' | 'g' | 'U' | 'vesc' | 'r';
 
 export interface OrbitParams {
@@ -12,6 +12,8 @@ export interface OrbitParams {
   e: number;
   customM: number;
   G: number;
+  m3: number;
+  r3: number;
   targetUnknown: OrbitUnknown;
 }
 
@@ -41,6 +43,8 @@ export const ORBIT_DEFAULTS: OrbitParams = {
   e: 0.1,
   customM: 1e24,
   G: 6.6743e-11,
+  m3: 7.342e22,
+  r3: 3.84e8,
   targetUnknown: 'v',
 };
 

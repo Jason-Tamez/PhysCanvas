@@ -1,45 +1,49 @@
 # PhysCanvas App Store checklist
 
-## 1. Local verification
+## Beginner path: Xcode on your Mac
+1. Install Xcode and Node.js.
+2. `git clone https://github.com/Jason-Tamez/PhysCanvas.git && cd PhysCanvas && npm install`
+3. `npx expo prebuild --platform ios`
+4. `cd ios && pod install && cd ..`
+5. `open ios/PhysCanvas.xcworkspace`
+6. Signing & Capabilities → Automatically manage signing → pick your Team (free Apple ID Personal Team is enough for your own phone).
+7. Keep bundle id `com.physcanvas.studio`, or change it if Xcode says it is taken.
+8. Trust the computer on the iPhone. Enable Developer Mode (Settings → Privacy & Security → Developer Mode).
+9. Select the iPhone in Xcode and press Run.
+10. If iOS blocks the app: Settings → General → VPN & Device Management → trust the developer.
+
+## Local verification
 ```bash
 npm install
 npx tsc --noEmit
 npx vitest run
-npx expo start
+npx expo export --platform ios
+npx expo prebuild --platform ios
 ```
-On a Mac with Xcode, press `i` for the iOS Simulator, or scan the QR code with Expo Go on a physical iPhone.
 
-## 2. Apple developer setup
-1. Enroll in the Apple Developer Program.
-2. In App Store Connect, create an app named **PhysCanvas** with bundle ID `com.physcanvas.studio`.
-3. Fill in the privacy questionnaire using `PRIVACY.md` (Data Not Collected, no tracking).
-4. Upload the 1024×1024 icon from `assets/images/icon.png` (RGB, no alpha).
-
-## 3. EAS login and project
+## EAS / TestFlight (after paid Apple Developer Program)
 ```bash
 npm install -g eas-cli
 eas login
 eas init
-```
-Replace the placeholder Apple IDs in `eas.json` (`appleId`, `ascAppId`, `appleTeamId`) before submitting.
-
-## 4. TestFlight build
-```bash
 eas build --platform ios --profile production
-```
-When the build finishes:
-```bash
 eas submit --platform ios --profile production
 ```
-Or upload the `.ipa` from the EAS build page to App Store Connect, then add the build to TestFlight.
+Replace placeholder Apple IDs in `eas.json` before submitting.
 
-## 5. Review notes
-- The app is fully offline. No demo account is required.
-- iPad landscape is supported (`supportsTablet: true`).
-- VoiceOver labels are present on interactive controls.
+## Screenshots
+- 6.9" iPhone: capture Topics, Studio diagram, Practice, Scan, and Settings.
+- 13" iPad: capture the split Studio layout in landscape.
+- Use original in-app problems only.
+
+## Review notes
+- Core solving is offline. No demo account is required.
+- Optional Vision analysis uses a key the user types in Settings.
+- Camera and photo-library permission strings are in `app.json`.
 - Encryption: `ITSAppUsesNonExemptEncryption` is false.
+- iPad landscape is supported.
 
-## 6. Other EAS profiles
+## Other EAS profiles
 ```bash
 eas build --platform ios --profile development
 eas build --platform ios --profile preview

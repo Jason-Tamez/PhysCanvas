@@ -7,6 +7,29 @@ export function solveFluids(p: FluidParams): SolverResult {
   if (p.mode === 'hydrostatic') return solveHydro(p);
   if (p.mode === 'bernoulli') return solveBern(p);
   if (p.mode === 'hydraulic') return solveHyd(p);
+  if (p.mode === 'torricelli') {
+    if (p.h < 0) return fail('Depth cannot be negative.');
+    const v = Math.sqrt(2 * p.g * p.h);
+    return okResult({
+      status: 'OK',
+      values: [val('v', 'efflux speed', v, 'm/s')],
+      steps: [step('symbolic', 'Torricelli', 'v = sqrt(2 g h)')],
+      geometry: { mode: 'torricelli', v, h: p.h },
+    });
+  }
+  if (p.mode === 'poiseuille') {
+    const R = p.d1 / 2;
+    if (R <= 0 || p.pipeL <= 0 || p.viscosity <= 0) return fail('Pipe radius, length, and viscosity must be positive.');
+    const Q = (Math.PI * R ** 4 * p.dP) / (8 * p.viscosity * p.pipeL);
+    const v = Q / (Math.PI * R * R);
+    const Re = (p.rhoFluid * v * p.d1) / p.viscosity;
+    return okResult({
+      status: 'OK',
+      values: [val('Q', 'volume flow', Q, 'm³/s'), val('v', 'mean speed', v, 'm/s'), val('Re', 'Reynolds', Re, '')],
+      steps: [step('symbolic', 'Poiseuille', 'Q = π R⁴ ΔP / (8 η L)')],
+      geometry: { mode: 'poiseuille', Q, Re },
+    });
+  }
   return solveBuoy(p);
 }
 

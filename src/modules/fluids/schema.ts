@@ -1,4 +1,4 @@
-export type FluidMode = 'buoyancy' | 'hydrostatic' | 'bernoulli' | 'hydraulic';
+export type FluidMode = 'buoyancy' | 'hydrostatic' | 'bernoulli' | 'hydraulic' | 'torricelli' | 'poiseuille';
 export type FluidUnknown = 'Fb' | 'frac' | 'P' | 'v2' | 'F2' | 'd2';
 
 export interface FluidParams {
@@ -20,6 +20,9 @@ export interface FluidParams {
   A2: number;
   F1: number;
   stroke1: number;
+  viscosity: number;
+  pipeL: number;
+  dP: number;
   targetUnknown: FluidUnknown;
 }
 
@@ -42,6 +45,9 @@ export const FLUID_DEFAULTS: FluidParams = {
   A2: 0.02,
   F1: 150,
   stroke1: 0.12,
+  viscosity: 1.0e-3,
+  pipeL: 2.0,
+  dP: 1500,
   targetUnknown: 'frac',
 };
 
