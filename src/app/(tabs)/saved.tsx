@@ -7,7 +7,8 @@ export default function SavedScreen() {
   const { theme, saved, deletePreset, setModuleId } = useAppState();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16 }}>
-      <Text style={{ color: theme.ink, fontSize: 22, fontWeight: '800', marginBottom: 12 }}>Saved presets</Text>
+      <Text style={{ color: theme.ink, fontSize: 22, fontWeight: '800', marginBottom: 12 }} accessibilityLabel="Saved presets">Saved presets</Text>
+      <Text style={{ color: theme.muted, marginBottom: 12 }}>Load, share, or delete JSON snapshots stored only on this device.</Text>
       {saved.length === 0 ? <Text style={{ color: theme.muted }}>No saved problems yet. Save one from Studio.</Text> : null}
       {saved.map((s) => (
         <View key={s.id} style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, marginBottom: 10, backgroundColor: theme.panel }}>

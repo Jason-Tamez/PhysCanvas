@@ -54,7 +54,16 @@ import { ENERGY_DEFAULTS, ENERGY_TARGETS, type EnergyParams } from '../modules/w
 import { ENERGY_PRESETS } from '../modules/work_energy/presets';
 import { solveEnergy } from '../modules/work_energy/solver';
 import { EnergyDiagram } from '../modules/work_energy/Diagram';
+import { ORBIT_DEFAULTS, ORBIT_TARGETS, type OrbitParams } from '../modules/gravitation_orbit/schema';
+import { ORBIT_PRESETS } from '../modules/gravitation_orbit/presets';
+import { solveOrbit } from '../modules/gravitation_orbit/solver';
+import { OrbitDiagram } from '../modules/gravitation_orbit/Diagram';
+import { FLUID_DEFAULTS, FLUID_TARGETS, type FluidParams } from '../modules/fluids/schema';
+import { FLUID_PRESETS } from '../modules/fluids/presets';
+import { solveFluids } from '../modules/fluids/solver';
+import { FluidsDiagram } from '../modules/fluids/Diagram';
 import { gradePractice } from './practice';
+import { File, Paths } from 'expo-file-system';
 import type { SolverResult } from '../core/types';
 import type { ModuleId } from '../modules/registry';
 
@@ -118,6 +127,8 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
   const [uParams, setUParams] = useState<UnitsParams>(UNITS_DEFAULTS);
   const [kParams, setKParams] = useState<KinParams>(KIN_DEFAULTS);
   const [wParams, setWParams] = useState<EnergyParams>(ENERGY_DEFAULTS);
+  const [oParams, setOParams] = useState<OrbitParams>(ORBIT_DEFAULTS);
+  const [fParams, setFParams] = useState<FluidParams>(FLUID_DEFAULTS);
 
   useEffect(() => {
     if (!playing) return;
@@ -136,6 +147,8 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       if (moduleId === 'units_dim') return solveUnits(uParams);
       if (moduleId === 'kinematics') return solveKinematics(kParams);
       if (moduleId === 'work_energy') return solveEnergy(wParams);
+      if (moduleId === 'gravitation_orbit') return solveOrbit(oParams);
+      if (moduleId === 'fluids') return solveFluids(fParams);
       return {
         ok: false,
         status: 'NOSOLUTION',
@@ -162,7 +175,7 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         unique: false,
       };
     }
-  }, [moduleId, vParams, iParams, pParams, tParams, eParams, mParams, uParams, kParams, wParams]);
+  }, [moduleId, vParams, iParams, pParams, tParams, eParams, mParams, uParams, kParams, wParams, oParams, fParams]);
 
   const hideSolution = practiceMode;
 
@@ -191,6 +204,8 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         <KinematicsDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} hideSolution={hideSolution} t={t} />
       ) : null}
       {moduleId === 'work_energy' ? <EnergyDiagram result={result} theme={theme} showGrid={showGrid} hideSolution={hideSolution} /> : null}
+      {moduleId === 'gravitation_orbit' ? <OrbitDiagram result={result} theme={theme} showGrid={showGrid} hideSolution={hideSolution} t={t} /> : null}
+      {moduleId === 'fluids' ? <FluidsDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} hideSolution={hideSolution} t={t} /> : null}
     </View>
   );
 
@@ -498,6 +513,61 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         </>
       ) : null}
 
+      {moduleId === 'gravitation_orbit' ? (
+        <>
+          {(['twobody', 'circular', 'elliptical'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setOParams({ ...oParams, mode: m })} accessibilityLabel={`Orbit mode ${m}`}>
+              <Text style={{ color: oParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          {(['Earth', 'Moon', 'Sun', 'Mars', 'Jupiter', 'custom'] as const).map((b) => (
+            <Pressable key={b} onPress={() => setOParams({ ...oParams, body: b })} accessibilityLabel={`Central body ${b}`}>
+              <Text style={{ color: oParams.body === b ? theme.accent : theme.ink }}>{b}</Text>
+            </Pressable>
+          ))}
+          <Field label="satellite m (kg)" value={String(oParams.m)} onChange={(s) => setOParams({ ...oParams, m: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="r (m)" value={String(oParams.r)} onChange={(s) => setOParams({ ...oParams, r: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="a (m)" value={String(oParams.a)} onChange={(s) => setOParams({ ...oParams, a: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="e" value={String(oParams.e)} onChange={(s) => setOParams({ ...oParams, e: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          {ORBIT_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setOParams({ ...oParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: oParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {ORBIT_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setOParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      {moduleId === 'fluids' ? (
+        <>
+          {(['buoyancy', 'hydrostatic', 'bernoulli', 'hydraulic'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setFParams({ ...fParams, mode: m })} accessibilityLabel={`Fluids mode ${m}`}>
+              <Text style={{ color: fParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="ρ object" value={String(fParams.rhoObj)} onChange={(s) => setFParams({ ...fParams, rhoObj: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="depth h (m)" value={String(fParams.h)} onChange={(s) => setFParams({ ...fParams, h: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="d1 (m)" value={String(fParams.d1)} onChange={(s) => setFParams({ ...fParams, d1: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="F1 (N)" value={String(fParams.F1)} onChange={(s) => setFParams({ ...fParams, F1: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          {FLUID_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setFParams({ ...fParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: fParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {FLUID_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setFParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
       <View style={styles.row}>
         <Text style={{ color: theme.ink }}>Grid</Text>
         <Switch value={showGrid} onValueChange={setShowGrid} accessibilityLabel="Toggle grid" />
@@ -568,6 +638,26 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         <Text style={{ color: theme.accent, marginTop: 12 }}>Export PNG</Text>
       </Pressable>
       <Pressable
+        accessibilityLabel="Export Markdown study sheet"
+        onPress={async () => {
+          const md = [
+            `# PhysCanvas study sheet — ${moduleId}`,
+            '',
+            `Status: ${result.status}`,
+            '',
+            ...result.values.map((v) => `- ${v.label}: ${v.formatted}`),
+            '',
+            '## Steps',
+            ...result.steps.map((s) => `- **${s.title}**: ${s.expression}`),
+          ].join('\n');
+          const file = new File(Paths.cache, 'physcanvas-study.md');
+          await file.write(md);
+          if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri);
+        }}
+      >
+        <Text style={{ color: theme.accent }}>Export Markdown</Text>
+      </Pressable>
+      <Pressable
         accessibilityLabel="Save preset"
         onPress={() => {
           const params =
@@ -578,7 +668,9 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
             moduleId === 'equilibrium_beam' ? eParams :
             moduleId === 'momentum_collision' ? mParams :
             moduleId === 'units_dim' ? uParams :
-            moduleId === 'kinematics' ? kParams : wParams;
+            moduleId === 'kinematics' ? kParams :
+            moduleId === 'work_energy' ? wParams :
+            moduleId === 'gravitation_orbit' ? oParams : fParams;
           savePreset({ moduleId, title: `${moduleId} snapshot`, json: JSON.stringify(params) }).catch(() => undefined);
         }}
       >

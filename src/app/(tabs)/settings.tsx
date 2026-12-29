@@ -17,6 +17,7 @@ export default function SettingsScreen() {
         />
       </View>
       <Text style={{ color: theme.muted }}>Light Paper is the alternate classroom theme. All work stays on this device.</Text>
+      <Text style={{ color: theme.ink }}>PhysCanvas never contacts a server. Export uses the iOS share sheet only when you ask.</Text>
       <Pressable accessibilityLabel="Open Privacy screen" onPress={() => router.push('/privacy')}>
         <Text style={{ color: theme.accent, fontWeight: '700' }}>Privacy</Text>
       </Pressable>
