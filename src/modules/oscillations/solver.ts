@@ -6,7 +6,7 @@ import type { OscParams } from './schema';
 export function solveOscillation(p: OscParams): SolverResult {
   if (p.g <= 0) return fail('g must be positive.');
   let omega = 0;
-  if (p.mode === 'spring_h' || p.mode === 'spring_v' || p.mode === 'damped') {
+  if (p.mode === 'spring_h' || p.mode === 'spring_v' || p.mode === 'damped' || p.mode === 'driven') {
     const e = requirePositive('Mass', p.m) || requirePositive('Spring k', p.k);
     if (e) return fail(e);
     omega = Math.sqrt(p.k / p.m);
@@ -14,6 +14,10 @@ export function solveOscillation(p: OscParams): SolverResult {
     const e = requirePositive('Length', p.L);
     if (e) return fail(e);
     omega = Math.sqrt(p.g / p.L);
+  } else if (p.mode === 'torsional') {
+    const e = requirePositive('Inertia I', p.I) || requirePositive('Torsion κ', p.kappa);
+    if (e) return fail(e);
+    omega = Math.sqrt(p.kappa / p.I);
   } else {
     const e = requirePositive('Inertia I', p.I) || requirePositive('Mass', p.m) || requirePositive('Pivot distance d', p.d);
     if (e) return fail(e);
@@ -54,7 +58,13 @@ export function solveOscillation(p: OscParams): SolverResult {
   if (p.targetUnknown === 'm' && omega > 0) {
     return finish(p, omega, omegaD, f, T, E, x, v, a, status, [val('m', 'm', p.k / (omega * omega), 'kg')]);
   }
-  return finish(p, omega, omegaD, f, T, E, x, v, a, status, []);
+  const base = finish(p, omega, omegaD, f, T, E, x, v, a, status, []);
+  if (p.mode === 'driven') {
+    const denom = Math.sqrt((omega * omega - p.driveOmega * p.driveOmega) ** 2 + ((p.b / p.m) * p.driveOmega) ** 2);
+    const amp = denom === 0 ? Number.POSITIVE_INFINITY : (p.driveF / p.m) / denom;
+    return { ...base, values: [...base.values, val('Adrive', 'driven amplitude', amp, 'm')] };
+  }
+  return base;
 }
 
 function finish(

@@ -45,12 +45,14 @@ function solveDb(p: SoundParams): SolverResult {
 
 function dbPack(p: SoundParams, I: number, beta: number): SolverResult {
   const falloff = p.I / (Math.max(p.r, 1e-6) ** 2);
+  const combined = 10 * Math.log10(2 * (I / p.I0));
   return okResult({
     status: 'OK',
     values: [
       val('beta', 'β', beta, 'dB'),
       val('I', 'I', I, 'W/m²'),
       val('Ifall', 'I / r² scale', falloff, 'W/m²'),
+      val('beta2', 'two equal sources', combined, 'dB'),
     ],
     steps: [
       step('symbolic', 'Decibel', 'β = 10 log10(I / I0),  I0 = 10^(−12) W/m²'),
@@ -90,7 +92,7 @@ function solveShock(p: SoundParams): SolverResult {
   const mach = p.vObject / p.vSound;
   if (mach < 1) {
     return okResult({
-      status: 'OK',
+      status: 'SUBSONIC',
       values: [val('mach', 'Mach', mach, ''), val('cone', 'cone half-angle', 90, 'deg')],
       steps: [step('warning', 'Subsonic', 'Mach < 1: no shock cone.')],
       warnings: ['Object is slower than sound; no Mach cone.'],

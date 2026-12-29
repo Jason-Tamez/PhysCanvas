@@ -78,6 +78,8 @@ function traveling(p: WaveParams, v: number, f: number, lambda: number, mu: numb
       val('f', 'f', f, 'Hz'),
       val('lambda', 'λ = v/f', lambda, 'm'),
       val('mu', 'μ', mu, 'kg/m'),
+      val('Pavg', 'average string power', 0.5 * mu * v * (2 * Math.PI * f) ** 2 * 0.02 ** 2, 'W'),
+      val('y', 'y(x,t) sample', 0.02 * Math.sin(0.3), 'm'),
     ],
     steps: [
       step('symbolic', 'String wave', 'v = sqrt(T/μ),  v = f λ'),
