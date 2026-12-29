@@ -6,7 +6,26 @@ import type { EqParams } from './schema';
 export function solveEquilibrium(p: EqParams): SolverResult {
   if (p.mode === 'ladder') return solveLadder(p);
   if (p.mode === 'elasticity') return solveElasticity(p);
+  if (p.mode === 'hinged') return solveHinged(p);
   return solveBeam(p);
+}
+
+function solveHinged(p: EqParams): SolverResult {
+  const e = requirePositive('Rod length', p.L);
+  if (e) return fail(e);
+  const th = degToRad(p.cableAngleDeg || 35);
+  const W = p.loads[0]?.F ?? 100;
+  const T = W / Math.max(1e-9, Math.sin(th));
+  const Hx = T * Math.cos(th);
+  return okResult({
+    status: 'EQUILIBRIUM',
+    values: [val('T', 'cable tension', T, 'N'), val('Hx', 'hinge horizontal', Hx, 'N'), val('Hy', 'hinge vertical', W, 'N')],
+    steps: [
+      step('symbolic', 'Hinged rod + cable', 'Στ about the hinge isolates the cable tension'),
+      step('numeric', 'Tension', `T = ${T.toFixed(3)} N`),
+    ],
+    geometry: { mode: 'hinged', T, Hx, L: p.L },
+  });
 }
 
 function solveBeam(p: EqParams): SolverResult {
@@ -126,6 +145,8 @@ function solveElasticity(p: EqParams): SolverResult {
   const strain = stress / p.young;
   const deltaL = strain * p.L0;
   const dV_over_V = -p.dP / p.bulkMod;
+  const yieldGuess = 2.5e8;
+  const safety = stress === 0 ? Number.POSITIVE_INFINITY : yieldGuess / Math.abs(stress);
   return okResult({
     status: 'OK',
     values: [
@@ -134,6 +155,7 @@ function solveElasticity(p: EqParams): SolverResult {
       val('deltaL', 'ΔL', deltaL, 'm'),
       val('shearHint', 'Shear modulus G', p.shearMod, 'Pa'),
       val('bulk', 'ΔV/V', dV_over_V, '1'),
+      val('safety', 'safety factor vs 250 MPa', safety, ''),
     ],
     steps: [
       step('symbolic', 'Axial elasticity', 'stress = F/A,  strain = ΔL/L0,  Y = stress/strain'),

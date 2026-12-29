@@ -57,7 +57,24 @@ export function solveTorque(p: TorqueParams): SolverResult {
     return finish(p, I, tau, alpha, L, aRoll, breakdown, [val('I', 'I = τ/α', tau / alpha, 'kg·m²')]);
   }
 
-  return finish(p, I, tau, alpha, L, aRoll, breakdown, []);
+  const result = finish(p, I, tau, alpha, L, aRoll, breakdown, []);
+  if (p.mode === 'power') {
+    const W = tau * p.dTheta;
+    const P = tau * p.omega;
+    return {
+      ...result,
+      values: [...result.values, val('Wrot', 'τ Δθ', W, 'J'), val('Prot', 'τ ω', P, 'W')],
+    };
+  }
+  if (p.mode === 'angmom') {
+    if (p.I2 <= 0) return fail('I2 must be positive for angular-momentum conservation.');
+    const omega2 = (I * p.omega) / p.I2;
+    return {
+      ...result,
+      values: [...result.values, val('omega2', 'ω2 from I1 ω1 = I2 ω2', omega2, 'rad/s')],
+    };
+  }
+  return result;
 }
 
 function finish(

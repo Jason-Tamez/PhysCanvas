@@ -16,6 +16,14 @@ export function solveMomentum(p: MomParams): SolverResult {
   const Ki = 0.5 * m1 * p.v1 * p.v1 + 0.5 * m2 * p.v2 * p.v2;
 
   if (p.mode === 'glancing') return solveGlancing(p, vcm, Ki);
+  if (p.mode === 'ballistic') {
+    const vBlock = (p.m1 * p.v1) / (p.m1 + p.m2);
+    const h = (vBlock * vBlock) / (2 * 9.8);
+    return pack(p, vBlock, vBlock, vBlock, Ki, 0.5 * (p.m1 + p.m2) * vBlock * vBlock, [
+      step('symbolic', 'Ballistic pendulum', 'inelastic catch, then ½(m+M)v² = (m+M)gh'),
+      step('numeric', 'Rise', `v = ${vBlock.toFixed(4)} m/s, h = ${h.toFixed(4)} m`),
+    ]);
+  }
   if (p.mode === 'explosion') {
     // both start at rest, impulse splits
     const v1f = -p.J / m1;

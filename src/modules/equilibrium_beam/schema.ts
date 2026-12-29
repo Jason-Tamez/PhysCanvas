@@ -1,6 +1,6 @@
 import type { CustomForce } from '../../core/types';
 
-export type EqMode = 'beam' | 'ladder' | 'elasticity';
+export type EqMode = 'beam' | 'ladder' | 'elasticity' | 'hinged';
 export type SupportKind = 'pin' | 'roller' | 'fixed';
 export type EqUnknown = 'Ay' | 'By' | 'Ax' | 'Mwall' | 'Nfloor' | 'mu' | 'stress' | 'deltaL';
 

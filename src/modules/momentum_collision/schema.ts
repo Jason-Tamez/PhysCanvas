@@ -1,4 +1,4 @@
-export type CollisionMode = 'elastic' | 'inelastic' | 'restitution' | 'explosion' | 'glancing';
+export type CollisionMode = 'elastic' | 'inelastic' | 'restitution' | 'explosion' | 'glancing' | 'ballistic';
 export type MomUnknown = 'v1f' | 'v2f' | 'e' | 'J' | 'vcm' | 'Kloss';
 
 export interface MomParams {

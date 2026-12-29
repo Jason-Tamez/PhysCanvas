@@ -9,7 +9,7 @@ export type InertiaShape =
   | 'solid_sphere'
   | 'hollow_sphere';
 
-export type TorqueMode = 'lever' | 'inertia' | 'rolling';
+export type TorqueMode = 'lever' | 'inertia' | 'rolling' | 'power' | 'angmom';
 export type TorqueUnknown = 'tau' | 'alpha' | 'I' | 'F' | 'r' | 'a_roll' | 'L';
 
 export interface TorqueForce {
@@ -31,6 +31,9 @@ export interface TorqueParams {
   thetaIncline: number;
   g: number;
   omega: number;
+  omega2: number;
+  I2: number;
+  dTheta: number;
   customForces: CustomForce[];
   targetUnknown: TorqueUnknown;
 }
@@ -52,6 +55,9 @@ export const TORQUE_DEFAULTS: TorqueParams = {
   thetaIncline: 20,
   g: 9.8,
   omega: 4,
+  omega2: 0,
+  I2: 0.08,
+  dTheta: 1.2,
   customForces: [],
   targetUnknown: 'tau',
 };
