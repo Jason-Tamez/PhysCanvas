@@ -29,6 +29,19 @@ import { VECTOR_DEFAULTS, VECTOR_TARGETS, type VectorsParams } from '../modules/
 import { VECTORS_PRESETS } from '../modules/vectors/presets';
 import { solveVectors } from '../modules/vectors/solver';
 import { VectorsDiagram } from '../modules/vectors/Diagram';
+import { TORQUE_DEFAULTS, TORQUE_TARGETS, type TorqueParams } from '../modules/torque_rotation/schema';
+import { TORQUE_PRESETS } from '../modules/torque_rotation/presets';
+import { solveTorque } from '../modules/torque_rotation/solver';
+import { TorqueDiagram } from '../modules/torque_rotation/Diagram';
+import { TorqueViewer3D } from '../modules/torque_rotation/Viewer3D';
+import { EQ_DEFAULTS, EQ_TARGETS, type EqParams } from '../modules/equilibrium_beam/schema';
+import { EQ_PRESETS } from '../modules/equilibrium_beam/presets';
+import { solveEquilibrium } from '../modules/equilibrium_beam/solver';
+import { EquilibriumDiagram } from '../modules/equilibrium_beam/Diagram';
+import { MOM_DEFAULTS, MOM_TARGETS, type MomParams } from '../modules/momentum_collision/schema';
+import { MOM_PRESETS } from '../modules/momentum_collision/presets';
+import { solveMomentum } from '../modules/momentum_collision/solver';
+import { MomentumDiagram } from '../modules/momentum_collision/Diagram';
 import { gradePractice } from './practice';
 import type { SolverResult } from '../core/types';
 import type { ModuleId } from '../modules/registry';
@@ -87,6 +100,9 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
   const [vParams, setVParams] = useState<VectorsParams>(VECTOR_DEFAULTS);
   const [iParams, setIParams] = useState<InclineParams>(INCLINE_DEFAULTS);
   const [pParams, setPParams] = useState<PulleyParams>(PULLEY_DEFAULTS);
+  const [tParams, setTParams] = useState<TorqueParams>(TORQUE_DEFAULTS);
+  const [eParams, setEParams] = useState<EqParams>(EQ_DEFAULTS);
+  const [mParams, setMParams] = useState<MomParams>(MOM_DEFAULTS);
 
   useEffect(() => {
     if (!playing) return;
@@ -99,6 +115,9 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       if (moduleId === 'vectors') return solveVectors(vParams);
       if (moduleId === 'incline_fbd') return solveIncline(iParams);
       if (moduleId === 'pulley_system') return solvePulley(pParams);
+      if (moduleId === 'torque_rotation') return solveTorque(tParams);
+      if (moduleId === 'equilibrium_beam') return solveEquilibrium(eParams);
+      if (moduleId === 'momentum_collision') return solveMomentum(mParams);
       return {
         ok: false,
         status: 'NOSOLUTION',
@@ -125,7 +144,7 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         unique: false,
       };
     }
-  }, [moduleId, vParams, iParams, pParams]);
+  }, [moduleId, vParams, iParams, pParams, tParams, eParams, mParams]);
 
   const hideSolution = practiceMode;
 
@@ -139,6 +158,15 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       ) : null}
       {moduleId === 'pulley_system' ? (
         <PulleyDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} isolate={isolate} hideSolution={hideSolution} t={t} />
+      ) : null}
+      {moduleId === 'torque_rotation' ? (
+        <TorqueDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} hideSolution={hideSolution} />
+      ) : null}
+      {moduleId === 'equilibrium_beam' ? (
+        <EquilibriumDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} hideSolution={hideSolution} />
+      ) : null}
+      {moduleId === 'momentum_collision' ? (
+        <MomentumDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} hideSolution={hideSolution} t={t} />
       ) : null}
     </View>
   );
@@ -292,6 +320,90 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         </>
       ) : null}
 
+      {moduleId === 'torque_rotation' ? (
+        <>
+          {(['lever', 'inertia', 'rolling'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setTParams({ ...tParams, mode: m })} accessibilityLabel={`Torque mode ${m}`}>
+              <Text style={{ color: tParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="F1 (N)" value={String(tParams.forces[0].F)} onChange={(s) => setTParams({ ...tParams, forces: tParams.forces.map((f, i) => (i === 0 ? { ...f, F: Number(s) } : f)) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="r1 (m)" value={String(tParams.forces[0].r)} onChange={(s) => setTParams({ ...tParams, forces: tParams.forces.map((f, i) => (i === 0 ? { ...f, r: Number(s) } : f)) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="θ1 (deg)" value={String(tParams.forces[0].thetaDeg)} onChange={(s) => setTParams({ ...tParams, forces: tParams.forces.map((f, i) => (i === 0 ? { ...f, thetaDeg: Number(s) } : f)) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="mass (kg)" value={String(tParams.mass)} onChange={(s) => setTParams({ ...tParams, mass: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="radius (m)" value={String(tParams.radius)} onChange={(s) => setTParams({ ...tParams, radius: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Pressable accessibilityLabel="Add Force" onPress={() => setTParams({ ...tParams, customForces: [...tParams.customForces, { id: `${Date.now()}`, label: 'F*', magnitude: 6, angleDeg: 90, relativeTo: 'horizontal' }] })}>
+            <Text style={{ color: theme.accent, fontWeight: '700' }}>+ Add Force</Text>
+          </Pressable>
+          {TORQUE_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setTParams({ ...tParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: tParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {TORQUE_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setTParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+          <TorqueViewer3D result={result} />
+        </>
+      ) : null}
+
+      {moduleId === 'equilibrium_beam' ? (
+        <>
+          {(['beam', 'ladder', 'elasticity'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setEParams({ ...eParams, mode: m })} accessibilityLabel={`Equilibrium mode ${m}`}>
+              <Text style={{ color: eParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="beam L (m)" value={String(eParams.L)} onChange={(s) => setEParams({ ...eParams, L: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="uniform w (N/m)" value={String(eParams.wUniform)} onChange={(s) => setEParams({ ...eParams, wUniform: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="ladder θ (deg)" value={String(eParams.ladderTheta)} onChange={(s) => setEParams({ ...eParams, ladderTheta: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="axial F (N)" value={String(eParams.forceAxial)} onChange={(s) => setEParams({ ...eParams, forceAxial: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Pressable accessibilityLabel="Add Force" onPress={() => setEParams({ ...eParams, customForces: [...eParams.customForces, { id: `${Date.now()}`, label: 'F*', magnitude: 50, angleDeg: 270, relativeTo: 'horizontal' }] })}>
+            <Text style={{ color: theme.accent, fontWeight: '700' }}>+ Add Force</Text>
+          </Pressable>
+          {EQ_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setEParams({ ...eParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: eParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {EQ_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setEParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      {moduleId === 'momentum_collision' ? (
+        <>
+          {(['elastic', 'inelastic', 'restitution', 'explosion', 'glancing'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setMParams({ ...mParams, mode: m })} accessibilityLabel={`Collision mode ${m}`}>
+              <Text style={{ color: mParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="m1 (kg)" value={String(mParams.m1)} onChange={(s) => setMParams({ ...mParams, m1: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="m2 (kg)" value={String(mParams.m2)} onChange={(s) => setMParams({ ...mParams, m2: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="v1 (m/s)" value={String(mParams.v1)} onChange={(s) => setMParams({ ...mParams, v1: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="v2 (m/s)" value={String(mParams.v2)} onChange={(s) => setMParams({ ...mParams, v2: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="e" value={String(mParams.e)} onChange={(s) => setMParams({ ...mParams, e: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          {MOM_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setMParams({ ...mParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: mParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {MOM_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setMParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
       <View style={styles.row}>
         <Text style={{ color: theme.ink }}>Grid</Text>
         <Switch value={showGrid} onValueChange={setShowGrid} accessibilityLabel="Toggle grid" />
@@ -364,7 +476,12 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       <Pressable
         accessibilityLabel="Save preset"
         onPress={() => {
-          const params = moduleId === 'vectors' ? vParams : moduleId === 'incline_fbd' ? iParams : pParams;
+          const params =
+            moduleId === 'vectors' ? vParams :
+            moduleId === 'incline_fbd' ? iParams :
+            moduleId === 'pulley_system' ? pParams :
+            moduleId === 'torque_rotation' ? tParams :
+            moduleId === 'equilibrium_beam' ? eParams : mParams;
           savePreset({ moduleId, title: `${moduleId} snapshot`, json: JSON.stringify(params) }).catch(() => undefined);
         }}
       >
