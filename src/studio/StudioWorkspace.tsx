@@ -42,6 +42,18 @@ import { MOM_DEFAULTS, MOM_TARGETS, type MomParams } from '../modules/momentum_c
 import { MOM_PRESETS } from '../modules/momentum_collision/presets';
 import { solveMomentum } from '../modules/momentum_collision/solver';
 import { MomentumDiagram } from '../modules/momentum_collision/Diagram';
+import { UNITS_DEFAULTS, UNITS_TARGETS, type UnitsParams } from '../modules/units_dim/schema';
+import { UNITS_PRESETS } from '../modules/units_dim/presets';
+import { solveUnits } from '../modules/units_dim/solver';
+import { UnitsDiagram } from '../modules/units_dim/Diagram';
+import { KIN_DEFAULTS, KIN_TARGETS, type KinParams } from '../modules/kinematics/schema';
+import { KIN_PRESETS } from '../modules/kinematics/presets';
+import { solveKinematics } from '../modules/kinematics/solver';
+import { KinematicsDiagram } from '../modules/kinematics/Diagram';
+import { ENERGY_DEFAULTS, ENERGY_TARGETS, type EnergyParams } from '../modules/work_energy/schema';
+import { ENERGY_PRESETS } from '../modules/work_energy/presets';
+import { solveEnergy } from '../modules/work_energy/solver';
+import { EnergyDiagram } from '../modules/work_energy/Diagram';
 import { gradePractice } from './practice';
 import type { SolverResult } from '../core/types';
 import type { ModuleId } from '../modules/registry';
@@ -103,6 +115,9 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
   const [tParams, setTParams] = useState<TorqueParams>(TORQUE_DEFAULTS);
   const [eParams, setEParams] = useState<EqParams>(EQ_DEFAULTS);
   const [mParams, setMParams] = useState<MomParams>(MOM_DEFAULTS);
+  const [uParams, setUParams] = useState<UnitsParams>(UNITS_DEFAULTS);
+  const [kParams, setKParams] = useState<KinParams>(KIN_DEFAULTS);
+  const [wParams, setWParams] = useState<EnergyParams>(ENERGY_DEFAULTS);
 
   useEffect(() => {
     if (!playing) return;
@@ -118,6 +133,9 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       if (moduleId === 'torque_rotation') return solveTorque(tParams);
       if (moduleId === 'equilibrium_beam') return solveEquilibrium(eParams);
       if (moduleId === 'momentum_collision') return solveMomentum(mParams);
+      if (moduleId === 'units_dim') return solveUnits(uParams);
+      if (moduleId === 'kinematics') return solveKinematics(kParams);
+      if (moduleId === 'work_energy') return solveEnergy(wParams);
       return {
         ok: false,
         status: 'NOSOLUTION',
@@ -144,7 +162,7 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         unique: false,
       };
     }
-  }, [moduleId, vParams, iParams, pParams, tParams, eParams, mParams]);
+  }, [moduleId, vParams, iParams, pParams, tParams, eParams, mParams, uParams, kParams, wParams]);
 
   const hideSolution = practiceMode;
 
@@ -168,6 +186,11 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
       {moduleId === 'momentum_collision' ? (
         <MomentumDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} hideSolution={hideSolution} t={t} />
       ) : null}
+      {moduleId === 'units_dim' ? <UnitsDiagram result={result} theme={theme} showGrid={showGrid} /> : null}
+      {moduleId === 'kinematics' ? (
+        <KinematicsDiagram result={result} theme={theme} showGrid={showGrid} showLabels={showLabels} hideSolution={hideSolution} t={t} />
+      ) : null}
+      {moduleId === 'work_energy' ? <EnergyDiagram result={result} theme={theme} showGrid={showGrid} hideSolution={hideSolution} /> : null}
     </View>
   );
 
@@ -404,6 +427,77 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
         </>
       ) : null}
 
+      {moduleId === 'units_dim' ? (
+        <>
+          {(['convert', 'dimension', 'fermi', 'sigfig'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setUParams({ ...uParams, mode: m })} accessibilityLabel={`Units mode ${m}`}>
+              <Text style={{ color: uParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="value" value={String(uParams.value)} onChange={(s) => setUParams({ ...uParams, value: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="from unit" value={uParams.fromUnit} onChange={(s) => setUParams({ ...uParams, fromUnit: s })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(false)} />
+          <Field label="to unit" value={uParams.toUnit} onChange={(s) => setUParams({ ...uParams, toUnit: s })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(false)} />
+          {UNITS_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setUParams({ ...uParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: uParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {UNITS_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setUParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      {moduleId === 'kinematics' ? (
+        <>
+          {(['track1d', 'projectile', 'circular', 'relative'] as const).map((m) => (
+            <Pressable key={m} onPress={() => setKParams({ ...kParams, mode: m })} accessibilityLabel={`Kinematics mode ${m}`}>
+              <Text style={{ color: kParams.mode === m ? theme.accent : theme.ink }}>{m}</Text>
+            </Pressable>
+          ))}
+          <Field label="v0 (m/s)" value={String(kParams.v0)} onChange={(s) => setKParams({ ...kParams, v0: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="angle (deg)" value={String(kParams.angleDeg)} onChange={(s) => setKParams({ ...kParams, angleDeg: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="h0 (m)" value={String(kParams.h0)} onChange={(s) => setKParams({ ...kParams, h0: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="a (m/s²)" value={String(kParams.a)} onChange={(s) => setKParams({ ...kParams, a: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="boat speed" value={String(kParams.vBoat)} onChange={(s) => setKParams({ ...kParams, vBoat: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          {KIN_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setKParams({ ...kParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: kParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {KIN_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setKParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      {moduleId === 'work_energy' ? (
+        <>
+          <Field label="mass (kg)" value={String(wParams.m)} onChange={(s) => setWParams({ ...wParams, m: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="h1 (m)" value={String(wParams.h1)} onChange={(s) => setWParams({ ...wParams, h1: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="h2 (m)" value={String(wParams.h2)} onChange={(s) => setWParams({ ...wParams, h2: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="k (N/m)" value={String(wParams.k)} onChange={(s) => setWParams({ ...wParams, k: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          <Field label="μ_k" value={String(wParams.mu_k)} onChange={(s) => setWParams({ ...wParams, mu_k: Number(s) })} ink={theme.ink} panel={theme.card} border={theme.border} onFocus={() => setSci(true)} />
+          {ENERGY_TARGETS.map((tg) => (
+            <Pressable key={tg.id} onPress={() => setWParams({ ...wParams, targetUnknown: tg.id })} accessibilityLabel={tg.label}>
+              <Text style={{ color: wParams.targetUnknown === tg.id ? theme.accent : theme.ink }}>{tg.label}</Text>
+            </Pressable>
+          ))}
+          {ENERGY_PRESETS.map((pr) => (
+            <Pressable key={pr.id} onPress={() => setWParams(pr.params)} accessibilityLabel={pr.title} style={[styles.preset, { borderColor: theme.border }]}>
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>{pr.title}</Text>
+              <Text style={{ color: theme.muted }}>{pr.prompt}</Text>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
       <View style={styles.row}>
         <Text style={{ color: theme.ink }}>Grid</Text>
         <Switch value={showGrid} onValueChange={setShowGrid} accessibilityLabel="Toggle grid" />
@@ -481,7 +575,10 @@ export function StudioWorkspace({ moduleId }: { moduleId: ModuleId }) {
             moduleId === 'incline_fbd' ? iParams :
             moduleId === 'pulley_system' ? pParams :
             moduleId === 'torque_rotation' ? tParams :
-            moduleId === 'equilibrium_beam' ? eParams : mParams;
+            moduleId === 'equilibrium_beam' ? eParams :
+            moduleId === 'momentum_collision' ? mParams :
+            moduleId === 'units_dim' ? uParams :
+            moduleId === 'kinematics' ? kParams : wParams;
           savePreset({ moduleId, title: `${moduleId} snapshot`, json: JSON.stringify(params) }).catch(() => undefined);
         }}
       >
