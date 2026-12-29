@@ -75,6 +75,8 @@ function finish(
       ...(mu !== undefined ? [val('mu_k', 'μ_k', mu, '1')] : []),
       ...(F !== undefined ? [val('F', 'F', F, 'N')] : []),
       val('h2', 'h2', p.h2, 'm'),
+      val('P', 'power W/t', p.dt > 0 ? (p.Fconst * p.dx) / p.dt : 0, 'W'),
+      val('Ueq', 'spring equilibrium x', 0, 'm'),
     ],
     steps: [
       step('symbolic', 'Energy audit', 'E_i + W_nc = E_f'),

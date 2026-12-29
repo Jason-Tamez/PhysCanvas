@@ -9,7 +9,55 @@ export function solveKinematics(p: KinParams): SolverResult {
   if (p.mode === 'relative') return solveRelative(p);
   if (p.mode === 'circular') return solveCircular(p);
   if (p.mode === 'projectile') return solveProjectile(p);
+  if (p.mode === 'freefall') return solveTrack({ ...p, a: -p.g, v0: p.v0 });
+  if (p.mode === 'catchup') return solveCatchup(p);
+  if (p.mode === 'polynomial') return solvePoly(p);
   return solveTrack(p);
+}
+
+function solveCatchup(p: KinParams): SolverResult {
+  // x1 = v0 t + 1/2 a t^2 ; x2 = x2 + v2 t + 1/2 a2 t^2
+  const A = 0.5 * (p.a - p.a2);
+  const B = p.v0 - p.v2;
+  const C = p.x0 - p.x2;
+  const roots = quadratic(A, B, C).filter((t) => t >= -1e-12);
+  if (!roots.length) return fail('The two objects never meet for these inputs.');
+  const t = Math.min(...roots.map((x) => Math.max(0, x)));
+  const x = p.x0 + p.v0 * t + 0.5 * p.a * t * t;
+  return okResult({
+    status: 'OK',
+    values: [val('t', 'meeting time', t, 's'), val('x', 'meeting x', x, 'm')],
+    steps: [
+      step('symbolic', 'Catch-up', 'x1(t) = x2(t)'),
+      step('numeric', 'Meet', `t = ${t.toFixed(4)} s, x = ${x.toFixed(4)} m`),
+    ],
+    geometry: { mode: 'catchup', t, x },
+    thinking: {
+      problemClues: ['Two objects share a track and a meeting condition.'],
+      whyThisLaw: 'Constant-acceleration kinematics for each object.',
+      whyThisAxis: 'One shared +x along the track.',
+      commonMistakes: ['Forgetting the initial gap x2 − x1.'],
+      checkMethod: 'Plug t back into both x(t) expressions.',
+      thoughtChain: ['Write x1(t) and x2(t)', 'Set them equal', 'Solve the quadratic'],
+    },
+  });
+}
+
+function solvePoly(p: KinParams): SolverResult {
+  const [c0, c1, c2, c3] = p.poly;
+  const t = p.t;
+  const x = c0 + c1 * t + c2 * t * t + c3 * t * t * t;
+  const v = c1 + 2 * c2 * t + 3 * c3 * t * t;
+  const a = 2 * c2 + 6 * c3 * t;
+  return okResult({
+    status: 'OK',
+    values: [val('x', 'x(t)', x, 'm'), val('v', 'dx/dt', v, 'm/s'), val('a', 'd²x/dt²', a, 'm/s²')],
+    steps: [
+      step('symbolic', 'Calculus kinematics', 'v = dx/dt,  a = dv/dt'),
+      step('numeric', 'State', `x=${x.toFixed(4)}, v=${v.toFixed(4)}, a=${a.toFixed(4)}`),
+    ],
+    geometry: { mode: 'polynomial', x, v, a, t },
+  });
 }
 
 function solveTrack(p: KinParams): SolverResult {
@@ -48,6 +96,9 @@ function solveProjectile(p: KinParams): SolverResult {
   const tFlight = (vy + Math.sqrt(disc)) / p.g;
   const range = vx * tFlight;
   const hmax = p.h0 + (vy * vy) / (2 * p.g);
+  const tWall = vx === 0 ? Number.POSITIVE_INFINITY : p.wallX / vx;
+  const yWall = p.h0 + vy * tWall - 0.5 * p.g * tWall * tWall;
+  const clearsWall = tWall <= tFlight && yWall >= p.wallH;
   const tApex = vy / p.g;
   if (p.targetUnknown === 'v' && Math.abs(Math.sin(2 * th)) < 1e-12) {
     return fail('Cannot reverse v0 from range at 0° or 90°.');
@@ -61,6 +112,8 @@ function solveProjectile(p: KinParams): SolverResult {
       val('tApex', 'Time to apex', tApex, 's'),
       val('vx', 'v_x', vx, 'm/s'),
       val('vy', 'v_y0', vy, 'm/s'),
+      val('yWall', 'height at wall', yWall, 'm'),
+      val('clearsWall', 'clears wall?', clearsWall ? 1 : 0, ''),
     ],
     steps: [
       step('symbolic', 'Components', 'v_x = v0 cosθ,  v_y = v0 sinθ'),
@@ -75,11 +128,15 @@ function solveProjectile(p: KinParams): SolverResult {
 
 function solveCircular(p: KinParams): SolverResult {
   const ac = (p.speed * p.speed) / p.radius;
+  const at = p.at;
+  const aTot = Math.hypot(at, ac);
   const T = (2 * Math.PI * p.radius) / Math.max(1e-12, Math.abs(p.speed));
   return okResult({
     status: 'OK',
     values: [
       val('a', 'centripetal a', ac, 'm/s²'),
+      val('at', 'tangential a', at, 'm/s²'),
+      val('aTot', 'total a', aTot, 'm/s²'),
       val('T', 'period', T, 's'),
       val('v', 'speed', p.speed, 'm/s'),
     ],

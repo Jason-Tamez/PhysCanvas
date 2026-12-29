@@ -66,6 +66,8 @@ export function solveUnits(p: UnitsParams): SolverResult {
 
   try {
     const fence = conversionFence(p.value, [{ from: p.fromUnit, to: p.toUnit }]);
+    const squared = p.fromUnit.endsWith('²') || p.toUnit.endsWith('²');
+    void squared;
     const kmh = p.fromUnit === 'km/h' && p.toUnit === 'm/s' ? convert(p.value, 'km/h', 'm/s') : fence.result;
     void kmh;
     return okResult({
