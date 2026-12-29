@@ -2,7 +2,7 @@
   "expo": {
     "name": "PhysCanvas",
     "slug": "physcanvas",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "physcanvas",
@@ -23,7 +23,10 @@
           "UIInterfaceOrientationLandscapeLeft",
           "UIInterfaceOrientationLandscapeRight"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "PhysCanvas uses the camera only when you snap a problem photo for optional on-device review or your own Vision endpoint.",
+        "NSPhotoLibraryUsageDescription": "PhysCanvas reads a photo you pick so you can inspect a problem and optionally send it to your own Vision endpoint.",
+        "NSPhotoLibraryAddUsageDescription": "PhysCanvas can save an exported diagram image to your photo library when you choose to."
       }
     },
     "android": {
@@ -41,6 +44,15 @@
       "expo-router",
       "expo-sharing",
       "expo-asset",
+      "expo-secure-store",
+      "expo-dev-client",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PhysCanvas reads a photo you pick so you can inspect a problem.",
+          "cameraPermission": "PhysCanvas uses the camera only when you snap a problem photo."
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -54,7 +66,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "offline": true
+      "offlineFirst": true
     }
   }
 }

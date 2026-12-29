@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { MODULES } from '../../modules/registry';
 import { parseWordProblem } from '../../core/parser';
 import { useAppState } from '../../state/AppState';
+import { Screen } from '../../components/Screen';
 
 export default function TopicsScreen() {
   const { theme, setModuleId } = useAppState();
@@ -12,6 +13,7 @@ export default function TopicsScreen() {
   const parsed = useMemo(() => (q.trim() ? parseWordProblem(q) : null), [q]);
 
   return (
+    <Screen style={{ backgroundColor: theme.bg }}>
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={styles.pad}>
       <Text style={[styles.title, { color: theme.ink }]}>PhysCanvas</Text>
       <Text style={{ color: theme.muted, marginBottom: 12 }}>
@@ -62,6 +64,7 @@ export default function TopicsScreen() {
         </Pressable>
       ))}
     </ScrollView>
+    </Screen>
   );
 }
 

@@ -124,6 +124,10 @@ function forwardIncline(p: InclineParams, th: number): SolverResult {
       return solveStacked(p);
     case 'drag':
       return solveDrag(p);
+    case 'conical':
+      return solveConical(p, th);
+    case 'loop':
+      return solveLoop(p);
     case 'incline':
     default:
       return solvePlane(p, th);
@@ -387,5 +391,36 @@ function solveDrag(p: InclineParams): SolverResult {
     sanity: [check('vt finite', Number.isFinite(vt), `${vt}`)],
     crossChecks: [check('weight equals drag', Math.abs(mg - 0.5 * p.Cd * p.rho * p.area * vt * vt) < 1e-6, 'balance')],
     geometry: { mode: 'drag', kind: 'quadratic', vt, m: p.m, Cd: p.Cd, rho: p.rho, area: p.area, v0: p.v0 },
+  });
+}
+
+function solveConical(p: InclineParams, th: number): SolverResult {
+  if (p.bankRadius <= 0) return fail('Conical radius must be positive.');
+  const v = Math.sqrt(p.bankRadius * p.g * Math.tan(th));
+  const T = (p.m * p.g) / Math.cos(th);
+  return okResult({
+    status: 'OK',
+    values: [val('v_bank', 'speed', v, 'm/s'), val('T', 'tension', T, 'N'), val('a', 'centripetal a', (v * v) / p.bankRadius, 'm/s²')],
+    steps: [
+      step('symbolic', 'Conical pendulum', 'T cosθ = mg,  T sinθ = m v² / r'),
+      step('numeric', 'Speed', `v = ${v.toFixed(4)} m/s`),
+    ],
+    geometry: { mode: 'conical', theta: th, r: p.bankRadius, v, T },
+  });
+}
+
+function solveLoop(p: InclineParams): SolverResult {
+  if (p.loopRadius <= 0) return fail('Loop radius must be positive.');
+  const vmin = Math.sqrt(p.g * p.loopRadius);
+  const N = p.m * ((p.loopSpeed * p.loopSpeed) / p.loopRadius - p.g);
+  return okResult({
+    status: N <= 0 ? 'LIFTOFF' : 'OK',
+    values: [val('v_min', 'top min speed', vmin, 'm/s'), val('N', 'N at top', N, 'N')],
+    steps: [
+      step('symbolic', 'Vertical circle', 'At the top, N + mg = m v² / R'),
+      step('numeric', 'Contact', `v_min = ${vmin.toFixed(4)} m/s, N = ${N.toFixed(4)} N`),
+    ],
+    warnings: N <= 0 ? ['Speed is too low to keep contact at the top.'] : [],
+    geometry: { mode: 'loop', R: p.loopRadius, v: p.loopSpeed, N },
   });
 }

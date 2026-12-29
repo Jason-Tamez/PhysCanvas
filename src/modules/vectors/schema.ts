@@ -28,6 +28,7 @@ export interface VectorsParams {
   pairA: number;
   pairB: number;
   layout: 'headtail' | 'tailtail';
+  operation: 'add' | 'subtract';
   targetUnknown: VectorsUnknown;
   knownR?: number;
 }
@@ -37,6 +38,7 @@ export const VECTOR_DEFAULTS: VectorsParams = {
   pairA: 0,
   pairB: 1,
   layout: 'headtail',
+  operation: 'add',
   targetUnknown: 'R',
   vectors: [
     { label: 'A', mode: 'polar', mag: 5, angleDeg: 20, bearing: '20° N of E', x: 4.7, y: 1.71, z: 0 },

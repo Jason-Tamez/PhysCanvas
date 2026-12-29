@@ -40,9 +40,10 @@ export function solveVectors(params: VectorsParams): SolverResult {
     carts.push(c);
   }
 
-  const Rx = carts.reduce((s, v) => s + v.x, 0);
-  const Ry = carts.reduce((s, v) => s + v.y, 0);
-  const Rz = carts.reduce((s, v) => s + v.z, 0);
+  const sign = params.operation === 'subtract' ? -1 : 1;
+  const Rx = carts.reduce((s, v, i) => s + (i === 0 ? 1 : sign) * v.x, 0);
+  const Ry = carts.reduce((s, v, i) => s + (i === 0 ? 1 : sign) * v.y, 0);
+  const Rz = carts.reduce((s, v, i) => s + (i === 0 ? 1 : sign) * v.z, 0);
   const R = mag(Rx, Ry, Rz);
   const theta = wrapAngleDeg(radToDeg(Math.atan2(Ry, Rx)));
 
@@ -71,6 +72,8 @@ export function solveVectors(params: VectorsParams): SolverResult {
     val('phi', 'angle between pair', phi, 'deg'),
     val('A_mag', `|${A.label}|`, A.mag, ''),
     val('A_angle', `θ_${A.label}`, A.angleDeg, 'deg'),
+    val('ux', 'unit A x', A.mag ? A.x / A.mag : 0, ''),
+    val('uy', 'unit A y', A.mag ? A.y / A.mag : 0, ''),
   ];
 
   const target = params.targetUnknown;

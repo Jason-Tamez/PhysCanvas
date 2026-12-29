@@ -1,6 +1,6 @@
 import type { CustomForce } from '../../core/types';
 
-export type InclineMode = 'flat' | 'elevator' | 'banked' | 'stacked' | 'incline' | 'drag';
+export type InclineMode = 'flat' | 'elevator' | 'banked' | 'stacked' | 'incline' | 'drag' | 'conical' | 'loop';
 export type AngleUnit = 'deg' | 'rad' | 'grade';
 export type DragKind = 'linear' | 'quadratic';
 
@@ -38,6 +38,9 @@ export interface InclineParams {
   area: number;
   v0: number;
   customForces: CustomForce[];
+  signX: 'downRamp' | 'upRamp';
+  loopRadius: number;
+  loopSpeed: number;
   targetUnknown: InclineUnknown;
 }
 
@@ -63,6 +66,9 @@ export const INCLINE_DEFAULTS: InclineParams = {
   area: 0.4,
   v0: 0,
   customForces: [],
+  signX: 'downRamp',
+  loopRadius: 1.4,
+  loopSpeed: 6,
   targetUnknown: 'a',
 };
 
